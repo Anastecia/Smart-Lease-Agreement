@@ -16,6 +16,9 @@
 (define-constant ERR_LEASE_NOT_DISPUTED (err u310))
 (define-constant ERR_ARBITER_ONLY (err u311))
 (define-constant ERR_INVALID_SPLIT (err u312))
+(define-constant ERR_INVALID_AMOUNT (err u313))
+(define-constant ERR_INVALID_PRINCIPAL (err u314))
+(define-constant ERR_SAME_PRINCIPAL (err u315))
 
 ;; --- Data
 (define-data-var next-lease-id uint u0)
@@ -44,6 +47,13 @@
 ;; @param deposit: Security deposit amount in microSTX.
 (define-public (create-lease (tenant principal) (arbiter principal) (rent uint) (deposit uint))
     (let ((lease-id (var-get next-lease-id)))
+        ;; Input validation
+        (asserts! (not (is-eq tenant tx-sender)) ERR_SAME_PRINCIPAL)
+        (asserts! (not (is-eq arbiter tx-sender)) ERR_SAME_PRINCIPAL)
+        (asserts! (not (is-eq tenant arbiter)) ERR_SAME_PRINCIPAL)
+        (asserts! (> rent u0) ERR_INVALID_AMOUNT)
+        (asserts! (> deposit u0) ERR_INVALID_AMOUNT)
+
         (map-set leases lease-id {
             landlord: tx-sender,
             tenant: tenant,
@@ -85,6 +95,8 @@
     (let ((lease (unwrap! (map-get? leases lease-id) ERR_LEASE_NOT_FOUND)))
         (asserts! (is-eq tx-sender (get tenant lease)) ERR_NOT_AUTHORIZED)
         (asserts! (is-eq (get status lease) "active") ERR_INVALID_LEASE_STATUS)
+        (asserts! (> cycle u0) ERR_INVALID_AMOUNT)
+
         (map-set rent-payments {lease-id: lease-id, payment-cycle: cycle} true)
         (print {type: "rent-payment", lease-id: lease-id, cycle: cycle, tenant: tx-sender})
         (ok true)
